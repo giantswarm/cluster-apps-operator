@@ -2,6 +2,7 @@ package privatecluster
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/giantswarm/k8smetadata/pkg/annotation"
 	"github.com/giantswarm/microerror"
@@ -13,6 +14,8 @@ import (
 
 	infra "github.com/giantswarm/cluster-apps-operator/v3/service/internal/infrastructure"
 )
+
+const azureASOManagedClusterResourceKind = "ManagedCluster"
 
 // IsPrivateCluster returns true if the cluster is a private cluster (i.e. it has no direct internet access).
 // -In CAPZ and CAPA, we respect WC attributes. A non-private WC can exist in a private MC
@@ -68,8 +71,10 @@ func IsPrivateCluster(ctx context.Context, logger micrologger.Logger, ctrlclient
 
 			privateCluster = annotationValue == annotation.AWSVPCModePrivate
 		case infra.AzureASOManagedClusterKind:
-			// Private cluster detection for ASO-managed clusters is not yet implemented.
-			privateCluster = false
+			privateCluster, err = isPrivateAzureASOManagedCluster(ctx, ctrlclient, cr)
+			if err != nil {
+				return false, err
+			}
 		case infra.GCPClusterKind, infra.GCPManagedClusterKind:
 			// We don't support private clusters on GCP yet.
 			privateCluster = false
@@ -79,4 +84,44 @@ func IsPrivateCluster(ctx context.Context, logger micrologger.Logger, ctrlclient
 	}
 
 	return privateCluster, nil
+}
+
+// isPrivateAzureASOManagedCluster reads `enablePrivateCluster` of the ASO `ManagedCluster` that the
+// `AzureASOManagedControlPlane` embeds in `spec.resources`. A missing field means the AKS default, a public API server.
+func isPrivateAzureASOManagedCluster(ctx context.Context, ctrlclient client.Client, cr capi.Cluster) (bool, error) {
+	controlPlaneRef := cr.Spec.ControlPlaneRef
+	if controlPlaneRef == nil || controlPlaneRef.Kind != infra.AzureASOManagedControlPlaneKind {
+		return false, nil
+	}
+
+	controlPlane := &unstructured.Unstructured{}
+	controlPlane.SetGroupVersionKind(controlPlaneRef.GroupVersionKind())
+	err := ctrlclient.Get(ctx, client.ObjectKey{
+		Namespace: cr.Namespace,
+		Name:      controlPlaneRef.Name,
+	}, controlPlane)
+	if err != nil {
+		return false, fmt.Errorf("failed to get %s %q: %w", controlPlaneRef.Kind, controlPlaneRef.Name, err)
+	}
+
+	resources, _, err := unstructured.NestedSlice(controlPlane.Object, "spec", "resources")
+	if err != nil {
+		return false, fmt.Errorf("failed to read resources of %s %q: %w", controlPlaneRef.Kind, controlPlaneRef.Name, err)
+	}
+
+	for _, resource := range resources {
+		resourceObject, ok := resource.(map[string]interface{})
+		if !ok || resourceObject["kind"] != azureASOManagedClusterResourceKind {
+			continue
+		}
+
+		enablePrivateCluster, _, err := unstructured.NestedBool(resourceObject, "spec", "apiServerAccessProfile", "enablePrivateCluster")
+		if err != nil {
+			return false, fmt.Errorf("failed to read enablePrivateCluster of %s %q: %w", controlPlaneRef.Kind, controlPlaneRef.Name, err)
+		}
+
+		return enablePrivateCluster, nil
+	}
+
+	return false, nil
 }

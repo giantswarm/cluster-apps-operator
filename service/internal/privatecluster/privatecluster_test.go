@@ -149,11 +149,25 @@ func TestIsPrivateCluster(t *testing.T) {
 		Kind:    infra.GCPManagedClusterKind,
 	})
 
+	azureASOManagedCluster := &unstructured.Unstructured{}
+	azureASOManagedCluster.Object = map[string]interface{}{
+		"metadata": map[string]interface{}{
+			"name":      "aks-cluster",
+			"namespace": "default",
+		},
+	}
+	azureASOManagedCluster.SetGroupVersionKind(schema.GroupVersionKind{
+		Group:   "infrastructure.cluster.x-k8s.io",
+		Version: "v1alpha1",
+		Kind:    infra.AzureASOManagedClusterKind,
+	})
+
 	tests := []struct {
-		name     string
-		infraRef *unstructured.Unstructured
-		want     bool
-		wantErr  bool
+		name            string
+		infraRef        *unstructured.Unstructured
+		controlPlaneRef *unstructured.Unstructured
+		want            bool
+		wantErr         bool
 	}{
 		{
 			name:     "AWS Private cluster",
@@ -192,6 +206,33 @@ func TestIsPrivateCluster(t *testing.T) {
 			wantErr:  false,
 		},
 		{
+			name:            "AKS Private cluster",
+			infraRef:        azureASOManagedCluster,
+			controlPlaneRef: azureASOManagedControlPlane(map[string]interface{}{"enablePrivateCluster": true}),
+			want:            true,
+			wantErr:         false,
+		},
+		{
+			name:            "AKS NON Private cluster",
+			infraRef:        azureASOManagedCluster,
+			controlPlaneRef: azureASOManagedControlPlane(map[string]interface{}{"enablePrivateCluster": false}),
+			want:            false,
+			wantErr:         false,
+		},
+		{
+			name:            "AKS cluster without API server access profile",
+			infraRef:        azureASOManagedCluster,
+			controlPlaneRef: azureASOManagedControlPlane(nil),
+			want:            false,
+			wantErr:         false,
+		},
+		{
+			name:     "AKS cluster without control plane reference",
+			infraRef: azureASOManagedCluster,
+			want:     false,
+			wantErr:  false,
+		},
+		{
 			name:     "GCP cluster",
 			infraRef: gcpCluster,
 			want:     false,
@@ -218,12 +259,25 @@ func TestIsPrivateCluster(t *testing.T) {
 					t.Fatal(err)
 				}
 
+				objects := []runtime.Object{tt.infraRef}
+				if tt.controlPlaneRef != nil {
+					objects = append(objects, tt.controlPlaneRef)
+				}
+
 				ctrlclient = clientfake.NewClientBuilder().
-					WithRuntimeObjects(tt.infraRef).
+					WithRuntimeObjects(objects...).
 					Build()
 			}
 
 			cluster := clusterForInfrastructureRef(tt.infraRef)
+			if tt.controlPlaneRef != nil {
+				cluster.Spec.ControlPlaneRef = &v1.ObjectReference{
+					Kind:       tt.controlPlaneRef.GetKind(),
+					Namespace:  tt.controlPlaneRef.GetNamespace(),
+					Name:       tt.controlPlaneRef.GetName(),
+					APIVersion: tt.controlPlaneRef.GetAPIVersion(),
+				}
+			}
 			got, err := IsPrivateCluster(context.Background(), microloggertest.New(), ctrlclient, cluster)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("IsPrivateCluster() error = %v, wantErr %v", err, tt.wantErr)
@@ -234,6 +288,49 @@ func TestIsPrivateCluster(t *testing.T) {
 			}
 		})
 	}
+}
+
+func azureASOManagedControlPlane(apiServerAccessProfile map[string]interface{}) *unstructured.Unstructured {
+	managedClusterSpec := map[string]interface{}{
+		"location": "westeurope",
+	}
+	if apiServerAccessProfile != nil {
+		managedClusterSpec["apiServerAccessProfile"] = apiServerAccessProfile
+	}
+
+	ret := &unstructured.Unstructured{}
+	ret.Object = map[string]interface{}{
+		"metadata": map[string]interface{}{
+			"name":      "aks-cluster",
+			"namespace": "default",
+		},
+		"spec": map[string]interface{}{
+			"resources": []interface{}{
+				map[string]interface{}{
+					"apiVersion": "resources.azure.com/v1api20200601",
+					"kind":       "ResourceGroup",
+					"metadata": map[string]interface{}{
+						"name": "aks-cluster",
+					},
+				},
+				map[string]interface{}{
+					"apiVersion": "containerservice.azure.com/v1api20250801",
+					"kind":       "ManagedCluster",
+					"metadata": map[string]interface{}{
+						"name": "aks-cluster",
+					},
+					"spec": managedClusterSpec,
+				},
+			},
+		},
+	}
+	ret.SetGroupVersionKind(schema.GroupVersionKind{
+		Group:   "infrastructure.cluster.x-k8s.io",
+		Version: "v1alpha1",
+		Kind:    infra.AzureASOManagedControlPlaneKind,
+	})
+
+	return ret
 }
 
 func clusterForInfrastructureRef(ref *unstructured.Unstructured) capi.Cluster {

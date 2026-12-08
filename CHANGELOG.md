@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Detect private AKS clusters from `enablePrivateCluster` of the `ManagedCluster` in the `AzureASOManagedControlPlane`, so that chart-operator gets `externalDNSIP: ""` and `cluster.private: true` and no longer waits for public DNS.
+
 ## [3.10.1] - 2026-11-27
 
 ### Changed
