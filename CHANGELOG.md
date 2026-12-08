@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.10.2] - 2026-12-08
+
 ### Fixed
 
 - Detect private AKS clusters from `enablePrivateCluster` of the `ManagedCluster` in the `AzureASOManagedControlPlane`, so that chart-operator gets `externalDNSIP: ""` and `cluster.private: true` and no longer waits for public DNS.
@@ -700,7 +702,8 @@ cluster.
 
 - Initial version based on app related logic extracted from cluster-operator.
 
-[Unreleased]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.10.1...HEAD
+[Unreleased]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.10.2...HEAD
+[3.10.2]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.10.1...v3.10.2
 [3.10.1]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.9.1...v3.10.0
 [3.9.1]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.9.0...v3.9.1
