@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-30
+
 ### Changed
 
 - Update `app-operator` to version `v7.8.0`.
@@ -711,7 +713,8 @@ cluster.
 
 - Initial version based on app related logic extracted from cluster-operator.
 
-[Unreleased]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.10.2...HEAD
+[Unreleased]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.11.0...HEAD
+[3.11.0]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.10.2...v3.11.0
 [3.10.2]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.10.1...v3.10.2
 [3.10.1]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/giantswarm/cluster-apps-operator/compare/v3.9.1...v3.10.0
