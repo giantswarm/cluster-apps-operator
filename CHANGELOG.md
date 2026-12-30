@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Update `app-operator` to version `v7.8.0`.
 - Update gsoci.azurecr.io/giantswarm/alpine to v3.25.0 (giantswarm/cluster-apps-operator#872)
+
+### Fixed
+
+- Let the monitoring agent scrape the app-operator of each workload cluster.
 
 ## [3.10.2] - 2026-12-08
 
